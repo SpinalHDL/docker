@@ -153,3 +153,19 @@ COPY --from=build-verilator /opt /opt
 COPY --from=build-spinal /opt /opt
 COPY --from=build-spinal /usr/local/bin/mill /opt/bin/mill
 # COPY --from=build-spinal /sbt /sbt
+
+# Variant prewarm: /sbt 预热（sbt 1.10.0 boot 随首跑自动落 + SpinalHDL 依赖缓存）；legacy = --target run，变体 = --target prewarm（见 .github/workflows/docker.yml）
+FROM run AS prewarm
+
+ARG SPINALHDL_REF=v1.15.0
+ARG SCALA_VERSION=2.12.18
+
+RUN git clone https://github.com/SpinalHDL/SpinalHDL.git /sbt/spinalhdl && \
+    cd /sbt/spinalhdl && \
+    git checkout $SPINALHDL_REF && \
+    git submodule update --init --recursive
+
+RUN cd /sbt/spinalhdl && \
+    sbt ++$SCALA_VERSION update Test/update && \
+    { echo "ref=$SPINALHDL_REF"; git rev-parse HEAD; echo "scala=$SCALA_VERSION"; date -u; } > /sbt/warm-info.txt && \
+    rm -rf /sbt/spinalhdl
