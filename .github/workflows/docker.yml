@@ -12,6 +12,8 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+# 单 job 顺序三 target：同一 runner 的 buildkit 本地缓存共享层
+# （base/symbiyosys 只建一次；2.13 变体连 verilator v5.036 层都复用 legacy 的）
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -30,17 +32,63 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Docker meta
-        id: meta
+      # legacy（v1.4.0 线）：--target run，Dockerfile 行为零变化
+      # 推送仅 master（原行为）；tag/PR 只构建验证、不推新 legacy 版本 tag
+      - name: Docker meta (legacy)
+        id: meta-legacy
         uses: docker/metadata-action@v4
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
-      - name: Build and push Docker image
+      - name: Build and push legacy
         uses: docker/build-push-action@v4
         with:
           context: .
           file: Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          labels: ${{ steps.meta.outputs.labels }}
-          tags: ${{ steps.meta.outputs.tags }}
+          target: run
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+          tags: ${{ steps.meta-legacy.outputs.tags }}
+          labels: ${{ steps.meta-legacy.outputs.labels }}
+
+      # 变体 scala-2.12（Verilator v4.228）：--target prewarm；tag 推送 → <tag>-scala-2.12
+      - name: Docker meta (scala-2.12)
+        id: meta-212
+        uses: docker/metadata-action@v4
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}-scala-2.12,enable=${{ github.ref_type == 'tag' }}
+
+      - name: Build and push scala-2.12
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: Dockerfile
+          target: prewarm
+          build-args: |
+            VERILATOR_VERSION=v4.228
+            SCALA_VERSION=2.12.18
+          push: ${{ github.ref_type == 'tag' }}
+          tags: ${{ steps.meta-212.outputs.tags }}
+          labels: ${{ steps.meta-212.outputs.labels }}
+
+      # 变体 scala-2.13（Verilator v5.036 默认）：--target prewarm；tag 推送 → <tag>-scala-2.13
+      - name: Docker meta (scala-2.13)
+        id: meta-213
+        uses: docker/metadata-action@v4
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}-scala-2.13,enable=${{ github.ref_type == 'tag' }}
+
+      - name: Build and push scala-2.13
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: Dockerfile
+          target: prewarm
+          build-args: |
+            SCALA_VERSION=2.13.12
+          push: ${{ github.ref_type == 'tag' }}
+          tags: ${{ steps.meta-213.outputs.tags }}
+          labels: ${{ steps.meta-213.outputs.labels }}
