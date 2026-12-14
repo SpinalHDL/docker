@@ -1,4 +1,75 @@
-This is the SpinalHDL docker image which could be a base of custom image.
+# SpinalHDL docker image
+
+This is the SpinalHDL docker image which could be a base of a custom image.
 
 The image includes the sbt launcher, so it does not need to be downloaded at
-runtime. sbt and project dependencies may still require network access.
+runtime. On the all-in-one image, sbt and project dependencies may still
+require network access on first run; the variant images below pre-bake both.
+
+## Image variants
+
+Published at `ghcr.io/readon/spinalhdl-docker` (public). Since v1.5.0 each
+release tag publishes two **variant** images; the legacy all-in-one line
+(v1.4.x, tag `:master`) is frozen and unchanged.
+
+| tag | Scala | Verilator | pre-baked cache |
+|---|---|---|---|
+| `v1.5.0-scala-2.12` | 2.12.18 | v4.228 | sbt 1.10.0 boot + SpinalHDL dependency cache (see below) |
+| `v1.5.0-scala-2.13` | 2.13.12 | v5.036 | sbt 1.10.0 boot + SpinalHDL dependency cache (see below) |
+| `:master` (all-in-one, legacy) | — | v5.036 | none — first sbt run downloads launcher + dependencies |
+
+The only differences between a variant and the legacy all-in-one are the
+Verilator version and the prewarm layer; the toolchain is otherwise identical.
+
+## Toolchain
+
+All images share the same toolchain (Ubuntu 22.04, OpenJDK 17):
+
+- sbt launcher 1.11.2 (`/opt/bin/sbt`)
+- mill 1.1.0
+- Verilator (version per image, see table above)
+- yosys 0.41, SymbiYosys (sby) yosys-0.41
+- what4-solvers `snapshot-20221212` (yices, z3, cvc4, cvc5)
+- Boolector 3.2.2 (+ lingeling, btor2tools)
+- GHDL `f5b887f` + ghdl-yosys-plugin `0c4740a`
+- Icarus Verilog (iverilog, apt)
+- python3 + cocotb 1.8.1 (+ cocotb-test, click)
+
+## Prewarm (variant images only)
+
+Variant images are built from the `prewarm` stage (`FROM run AS prewarm`).
+During the build they:
+
+1. clone SpinalHDL at the pinned ref (`ARG SPINALHDL_REF=v1.15.0`, the
+   upstream release tag at the time of the image) into `/sbt/spinalhdl`,
+2. run `sbt ++$SCALA_VERSION update Test/update`, which downloads the sbt
+   1.10.0 launcher (SpinalHDL pins sbt 1.10.0 in `project/build.properties`;
+   the launcher shipped in the image is only the bootstrap) and resolves the
+   dependency graph of all six modules (root `all` aggregate),
+3. remove the source tree, keeping only the caches under `/sbt`
+   (`COURSIER_CACHE=/sbt/.cache/coursier/v1`, plus `/sbt/.sbt/boot`,
+   `/sbt/.sbt`, `/sbt/.ivy2`; `SBT_OPTS` pins all of these) and a manifest
+   at `/sbt/warm-info.txt` (ref, resolved commit, Scala version, date).
+
+So a first sbt run on the **matching** Scala version of the **same**
+SpinalHDL ref works offline. Building a different SpinalHDL version or a
+different Scala version still needs network access for the delta.
+
+## Usage
+
+- Custom image: `FROM ghcr.io/readon/spinalhdl-docker:<tag>` (pick the variant
+  matching the Scala version you build with).
+- SpinalHDL CI: the `sbt-tests.yml` wrapper workflows pass the tag through
+  their `docker_image_version` input (e.g. `v1.5.0-scala-2.12` for the 2.12
+  streams, `v1.5.0-scala-2.13` for the 2.13 stream).
+
+## Publishing
+
+A single git tag (e.g. `v1.5.0`) is expanded by `.github/workflows/docker.yml`
+into the two variant tags `<tag>-scala-2.12` and `<tag>-scala-2.13`. All
+builds run the same three targets (legacy all-in-one, both variants) so they
+share layer caches; what gets pushed depends on the trigger:
+
+- master push → publishes the legacy all-in-one at `:master` (variants built for verification only)
+- tag push → publishes the two variant tags (legacy built for verification only)
+- pull request → builds all three, publishes nothing
