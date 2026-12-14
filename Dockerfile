@@ -139,6 +139,13 @@ RUN curl -sL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x2EE0EA64E4
         | tee /etc/apt/sources.list.d/sbt_old.list \
     && apt update && apt install sbt && apt clean && rm -rf /var/lib/apt/lists/* /var/cache/debconf/* /var/log/* /tmp/*
 
+RUN curl -fsSL --retry 3 \
+      https://repo.maven.apache.org/maven2/org/scala-sbt/sbt-launch/1.11.2/sbt-launch-1.11.2.jar \
+      -o /usr/share/sbt/bin/sbt-launch.jar && \
+    echo "177a8017ad38e056942771b44334214e51c225e96149125f9b9568e6d116282c  /usr/share/sbt/bin/sbt-launch.jar" | sha256sum -c -
+
+RUN --network=none sbt --script-version
+
 RUN git config --system --add safe.directory '*'
 
 COPY --from=build-symbiyosys /opt /opt
