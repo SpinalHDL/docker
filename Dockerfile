@@ -168,4 +168,20 @@ RUN git clone https://github.com/SpinalHDL/SpinalHDL.git /sbt/spinalhdl && \
 RUN cd /sbt/spinalhdl && \
     sbt ++$SCALA_VERSION update Test/update && \
     { echo "ref=$SPINALHDL_REF"; git rev-parse HEAD; echo "scala=$SCALA_VERSION"; date -u; } > /sbt/warm-info.txt && \
+    cp project/build.properties /sbt/dev-meta-build.properties && \
     rm -rf /sbt/spinalhdl
+
+# dev 分支 meta 插件差集预热：fork dev 的 project/plugin.sbt 钉 sbt-pgp 2.1.2 / sbt-sonatype 2.3
+#（与 tag 烘焙版本不同）→ CI 冷下会撞 Maven Central 429；用 dummy project 把该闭包解进同一 /sbt 缓存
+#（dev 的 plugin.sbt 版本变化时更新下面两个 ARG 并重建镜像）
+ARG DEV_SBT_PGP_VERSION=2.1.2
+ARG DEV_SBT_SONATYPE_VERSION=2.3
+
+RUN mkdir -p /sbt/warmdev/project && \
+    cd /sbt/warmdev && \
+    cp /sbt/dev-meta-build.properties project/build.properties && \
+    echo "ThisBuild / scalaVersion := \"$SCALA_VERSION\"" > build.sbt && \
+    printf 'addSbtPlugin("com.github.sbt" % "sbt-pgp" % "%s")\naddSbtPlugin("org.xerial.sbt" % "sbt-sonatype" % "%s")\n' "$DEV_SBT_PGP_VERSION" "$DEV_SBT_SONATYPE_VERSION" > project/plugin.sbt && \
+    sbt update
+
+RUN rm -rf /sbt/warmdev /sbt/dev-meta-build.properties

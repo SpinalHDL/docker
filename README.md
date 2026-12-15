@@ -46,7 +46,13 @@ During the build they:
    1.10.0 launcher (SpinalHDL pins sbt 1.10.0 in `project/build.properties`;
    the launcher shipped in the image is only the bootstrap) and resolves the
    dependency graph of all six modules (root `all` aggregate),
-3. remove the source tree, keeping only the caches under `/sbt`
+3. warm the dev-branch meta-plugin delta: the fork's dev branch pins
+   `sbt-pgp 2.1.2` / `sbt-sonatype 2.3` in `project/plugin.sbt` (different from
+   the tag-baked versions), so a dummy project carrying exactly those plugins
+   is warmed (`ARG DEV_SBT_PGP_VERSION` / `ARG DEV_SBT_SONATYPE_VERSION`) to
+   keep CI from cold-downloading them and hitting Maven Central 429s — bump
+   the two ARGs and rebuild if dev's `plugin.sbt` versions change,
+4. remove the source tree, keeping only the caches under `/sbt`
    (`COURSIER_CACHE=/sbt/.cache/coursier/v1`, plus `/sbt/.sbt/boot`,
    `/sbt/.sbt`, `/sbt/.ivy2`; `SBT_OPTS` pins all of these) and a manifest
    at `/sbt/warm-info.txt` (ref, resolved commit, Scala version, date).
