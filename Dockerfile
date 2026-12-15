@@ -153,3 +153,39 @@ COPY --from=build-verilator /opt /opt
 COPY --from=build-spinal /opt /opt
 COPY --from=build-spinal /usr/local/bin/mill /opt/bin/mill
 # COPY --from=build-spinal /sbt /sbt
+
+# Variant prewarm: pre-bakes the /sbt cache (sbt 1.10.0 boot + SpinalHDL dependency
+# graph); legacy = --target run, variants = --target prewarm
+# (see .github/workflows/docker.yml)
+FROM run AS prewarm
+
+ARG SPINALHDL_REF=v1.15.0
+ARG SCALA_VERSION=2.12.18
+
+RUN git clone https://github.com/SpinalHDL/SpinalHDL.git /sbt/spinalhdl && \
+    cd /sbt/spinalhdl && \
+    git checkout $SPINALHDL_REF && \
+    git submodule update --init --recursive
+
+RUN cd /sbt/spinalhdl && \
+    sbt ++$SCALA_VERSION update Test/update && \
+    { echo "ref=$SPINALHDL_REF"; git rev-parse HEAD; echo "scala=$SCALA_VERSION"; date -u; } > /sbt/warm-info.txt && \
+    cp project/build.properties /sbt/dev-meta-build.properties && \
+    rm -rf /sbt/spinalhdl
+
+# Pre-warm the dev-branch meta-plugin delta: the fork's dev branch pins
+# sbt-pgp 2.1.2 / sbt-sonatype 2.3 in project/plugin.sbt (different from the
+# tag-baked versions), so a cold CI download hits Maven Central 429s; a dummy
+# project resolves that closure into the same /sbt cache (bump the two ARGs
+# below and rebuild when dev's plugin.sbt versions change)
+ARG DEV_SBT_PGP_VERSION=2.1.2
+ARG DEV_SBT_SONATYPE_VERSION=2.3
+
+RUN mkdir -p /sbt/warmdev/project && \
+    cd /sbt/warmdev && \
+    cp /sbt/dev-meta-build.properties project/build.properties && \
+    echo "ThisBuild / scalaVersion := \"$SCALA_VERSION\"" > build.sbt && \
+    printf 'addSbtPlugin("com.github.sbt" %% "sbt-pgp" %% "%s")\naddSbtPlugin("org.xerial.sbt" %% "sbt-sonatype" %% "%s")\n' "$DEV_SBT_PGP_VERSION" "$DEV_SBT_SONATYPE_VERSION" > project/plugin.sbt && \
+    sbt update
+
+RUN rm -rf /sbt/warmdev /sbt/dev-meta-build.properties

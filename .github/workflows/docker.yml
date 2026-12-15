@@ -12,6 +12,9 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+# Single job, sequential targets: the buildkit local cache on one runner is
+# shared across builds (base/symbiyosys/mill built once; the two variants
+# differ only in VERILATOR_VERSION + the prewarm args)
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -30,17 +33,47 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Docker meta
-        id: meta
+      # Variant scala-2.12 (Verilator v4.228): --target prewarm;
+      # pushed on tag as <tag>-scala-2.12
+      - name: Docker meta (scala-2.12)
+        id: meta-212
         uses: docker/metadata-action@v4
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}-scala-2.12,enable=${{ github.ref_type == 'tag' }}
 
-      - name: Build and push Docker image
+      - name: Build and push scala-2.12
         uses: docker/build-push-action@v4
         with:
           context: .
           file: Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          labels: ${{ steps.meta.outputs.labels }}
-          tags: ${{ steps.meta.outputs.tags }}
+          target: prewarm
+          build-args: |
+            VERILATOR_VERSION=v4.228
+            SCALA_VERSION=2.12.18
+          push: ${{ github.ref_type == 'tag' }}
+          tags: ${{ steps.meta-212.outputs.tags }}
+          labels: ${{ steps.meta-212.outputs.labels }}
+
+      # Variant scala-2.13 (Verilator v5.036 default): --target prewarm;
+      # pushed on tag as <tag>-scala-2.13
+      - name: Docker meta (scala-2.13)
+        id: meta-213
+        uses: docker/metadata-action@v4
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ github.ref_name }}-scala-2.13,enable=${{ github.ref_type == 'tag' }}
+
+      - name: Build and push scala-2.13
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: Dockerfile
+          target: prewarm
+          build-args: |
+            SCALA_VERSION=2.13.12
+          push: ${{ github.ref_type == 'tag' }}
+          tags: ${{ steps.meta-213.outputs.tags }}
+          labels: ${{ steps.meta-213.outputs.labels }}
