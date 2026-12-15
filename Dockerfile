@@ -181,8 +181,7 @@ RUN mkdir -p /sbt/warmdev/project && \
     cd /sbt/warmdev && \
     cp /sbt/dev-meta-build.properties project/build.properties && \
     echo "ThisBuild / scalaVersion := '$SCALA_VERSION'" > build.sbt && \
-    echo 'addSbtPlugin("com.github.sbt" % "sbt-pgp" % "'"$DEV_SBT_PGP_VERSION"'")' > project/plugin.sbt && \
-    echo 'addSbtPlugin("org.xerial.sbt" % "sbt-sonatype" % "'"$DEV_SBT_SONATYPE_VERSION"'")' >> project/plugin.sbt && \
+    printf 'addSbtPlugin("com.github.sbt" %% "sbt-pgp" %% "%s")\naddSbtPlugin("org.xerial.sbt" %% "sbt-sonatype" %% "%s")\n' "$DEV_SBT_PGP_VERSION" "$DEV_SBT_SONATYPE_VERSION" > project/plugin.sbt && \
     sbt update
 
 RUN rm -rf /sbt/warmdev /sbt/dev-meta-build.properties
