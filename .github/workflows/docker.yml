@@ -12,8 +12,9 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
-# 单 job 顺序三 target：同一 runner 的 buildkit 本地缓存共享层
-# （base/symbiyosys 只建一次；2.13 变体连 verilator v5.036 层都复用 legacy 的）
+# Single job, sequential targets: the buildkit local cache on one runner is
+# shared across builds (base/symbiyosys/mill built once; the two variants
+# differ only in VERILATOR_VERSION + the prewarm args)
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -32,25 +33,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # legacy（v1.4.0 线）：--target run，Dockerfile 行为零变化
-      # 推送仅 master（原行为）；tag/PR 只构建验证、不推新 legacy 版本 tag
-      - name: Docker meta (legacy)
-        id: meta-legacy
-        uses: docker/metadata-action@v4
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-
-      - name: Build and push legacy
-        uses: docker/build-push-action@v4
-        with:
-          context: .
-          file: Dockerfile
-          target: run
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
-          tags: ${{ steps.meta-legacy.outputs.tags }}
-          labels: ${{ steps.meta-legacy.outputs.labels }}
-
-      # 变体 scala-2.12（Verilator v4.228）：--target prewarm；tag 推送 → <tag>-scala-2.12
+      # Variant scala-2.12 (Verilator v4.228): --target prewarm;
+      # pushed on tag as <tag>-scala-2.12
       - name: Docker meta (scala-2.12)
         id: meta-212
         uses: docker/metadata-action@v4
@@ -72,7 +56,8 @@ jobs:
           tags: ${{ steps.meta-212.outputs.tags }}
           labels: ${{ steps.meta-212.outputs.labels }}
 
-      # 变体 scala-2.13（Verilator v5.036 默认）：--target prewarm；tag 推送 → <tag>-scala-2.13
+      # Variant scala-2.13 (Verilator v5.036 default): --target prewarm;
+      # pushed on tag as <tag>-scala-2.13
       - name: Docker meta (scala-2.13)
         id: meta-213
         uses: docker/metadata-action@v4

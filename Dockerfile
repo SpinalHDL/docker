@@ -154,7 +154,9 @@ COPY --from=build-spinal /opt /opt
 COPY --from=build-spinal /usr/local/bin/mill /opt/bin/mill
 # COPY --from=build-spinal /sbt /sbt
 
-# Variant prewarm: /sbt 预热（sbt 1.10.0 boot 随首跑自动落 + SpinalHDL 依赖缓存）；legacy = --target run，变体 = --target prewarm（见 .github/workflows/docker.yml）
+# Variant prewarm: pre-bakes the /sbt cache (sbt 1.10.0 boot + SpinalHDL dependency
+# graph); legacy = --target run, variants = --target prewarm
+# (see .github/workflows/docker.yml)
 FROM run AS prewarm
 
 ARG SPINALHDL_REF=v1.15.0
@@ -171,9 +173,11 @@ RUN cd /sbt/spinalhdl && \
     cp project/build.properties /sbt/dev-meta-build.properties && \
     rm -rf /sbt/spinalhdl
 
-# dev 分支 meta 插件差集预热：fork dev 的 project/plugin.sbt 钉 sbt-pgp 2.1.2 / sbt-sonatype 2.3
-#（与 tag 烘焙版本不同）→ CI 冷下会撞 Maven Central 429；用 dummy project 把该闭包解进同一 /sbt 缓存
-#（dev 的 plugin.sbt 版本变化时更新下面两个 ARG 并重建镜像）
+# Pre-warm the dev-branch meta-plugin delta: the fork's dev branch pins
+# sbt-pgp 2.1.2 / sbt-sonatype 2.3 in project/plugin.sbt (different from the
+# tag-baked versions), so a cold CI download hits Maven Central 429s; a dummy
+# project resolves that closure into the same /sbt cache (bump the two ARGs
+# below and rebuild when dev's plugin.sbt versions change)
 ARG DEV_SBT_PGP_VERSION=2.1.2
 ARG DEV_SBT_SONATYPE_VERSION=2.3
 

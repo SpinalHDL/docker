@@ -8,15 +8,16 @@ require network access on first run; the variant images below pre-bake both.
 
 ## Image variants
 
-Published at `ghcr.io/readon/spinalhdl-docker` (public). Since v1.5.0 each
-release tag publishes two **variant** images; the legacy all-in-one line
-(v1.4.x, tag `:master`) is frozen and unchanged.
+Published at `ghcr.io/readon/spinalhdl-docker` (public). Each release tag
+publishes two **variant** images. The legacy all-in-one line (v1.4.x, tag
+`:master`) is frozen: this repo no longer builds or pushes it, and the
+existing `:master` image stays in the registry for current users.
 
 | tag | Scala | Verilator | pre-baked cache |
 |---|---|---|---|
 | `v1.5.0-scala-2.12` | 2.12.18 | v4.228 | sbt 1.10.0 boot + SpinalHDL dependency cache (see below) |
 | `v1.5.0-scala-2.13` | 2.13.12 | v5.036 | sbt 1.10.0 boot + SpinalHDL dependency cache (see below) |
-| `:master` (all-in-one, legacy) | — | v5.036 | none — first sbt run downloads launcher + dependencies |
+| `:master` (all-in-one, legacy, frozen) | — | v5.036 | none — first sbt run downloads launcher + dependencies |
 
 The only differences between a variant and the legacy all-in-one are the
 Verilator version and the prewarm layer; the toolchain is otherwise identical.
@@ -72,10 +73,9 @@ different Scala version still needs network access for the delta.
 ## Publishing
 
 A single git tag (e.g. `v1.5.0`) is expanded by `.github/workflows/docker.yml`
-into the two variant tags `<tag>-scala-2.12` and `<tag>-scala-2.13`. All
-builds run the same three targets (legacy all-in-one, both variants) so they
-share layer caches; what gets pushed depends on the trigger:
+into the two variant tags `<tag>-scala-2.12` and `<tag>-scala-2.13`; both
+variants build in one job so they share layer caches. The legacy all-in-one
+target is no longer built or pushed. What gets pushed depends on the trigger:
 
-- master push → publishes the legacy all-in-one at `:master` (variants built for verification only)
-- tag push → publishes the two variant tags (legacy built for verification only)
-- pull request → builds all three, publishes nothing
+- tag push → publishes the two variant tags
+- master push / pull request → builds the variants for verification only, publishes nothing
