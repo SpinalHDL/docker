@@ -180,7 +180,7 @@ ARG DEV_SBT_SONATYPE_VERSION=2.3
 RUN mkdir -p /sbt/warmdev/project && \
     cd /sbt/warmdev && \
     cp /sbt/dev-meta-build.properties project/build.properties && \
-    echo "ThisBuild / scalaVersion := '$SCALA_VERSION'" > build.sbt && \
+    echo "ThisBuild / scalaVersion := \"$SCALA_VERSION\"" > build.sbt && \
     printf 'addSbtPlugin("com.github.sbt" %% "sbt-pgp" %% "%s")\naddSbtPlugin("org.xerial.sbt" %% "sbt-sonatype" %% "%s")\n' "$DEV_SBT_PGP_VERSION" "$DEV_SBT_SONATYPE_VERSION" > project/plugin.sbt && \
     sbt update
 
