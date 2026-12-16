@@ -43,13 +43,14 @@ During the build they:
 
 1. clone SpinalHDL at the pinned ref (`ARG SPINALHDL_REF=v1.15.0`, the
    upstream release tag at the time of the image) into `/sbt/spinalhdl`,
-2. run `sbt ++$SCALA_VERSION update Test/update all scalaCompilerBridgeBinaryJar`,
+2. run `sbt ++$SCALA_VERSION update Test/update tester/scalaCompilerBridgeBinaryJar`,
    which downloads the sbt 1.10.0 launcher (SpinalHDL pins sbt 1.10.0 in
    `project/build.properties`; the launcher shipped in the image is only the
    bootstrap), resolves the dependency graph of all six modules (root `all`
    aggregate), and fetches the zinc compiler bridge (`scala2-sbt-bridge`) for
    `$SCALA_VERSION` — the artifact CI jobs would otherwise download cold at
-   first compile,
+   first compile (one leaf project is enough: the bridge is shared by all
+   projects of the same Scala version),
 3. warm the dev-branch meta-plugin delta: the fork's dev branch pins
    `sbt-pgp 2.1.2` / `sbt-sonatype 2.3` in `project/plugin.sbt` (different from
    the tag-baked versions), so a dummy project carrying exactly those plugins

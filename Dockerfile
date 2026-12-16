@@ -169,7 +169,7 @@ RUN git clone https://github.com/SpinalHDL/SpinalHDL.git /sbt/spinalhdl && \
     git submodule update --init --recursive
 
 RUN cd /sbt/spinalhdl && \
-    sbt ++$SCALA_VERSION update Test/update all scalaCompilerBridgeBinaryJar && \
+    sbt ++$SCALA_VERSION update Test/update tester/scalaCompilerBridgeBinaryJar && \
     { echo "ref=$SPINALHDL_REF"; git rev-parse HEAD; echo "scala=$SCALA_VERSION"; date -u; } > /sbt/warm-info.txt && \
     cp project/build.properties /sbt/dev-meta-build.properties && \
     rm -rf /sbt/spinalhdl
