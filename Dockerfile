@@ -155,8 +155,9 @@ COPY --from=build-spinal /usr/local/bin/mill /opt/bin/mill
 # COPY --from=build-spinal /sbt /sbt
 
 # Variant prewarm: pre-bakes the /sbt cache (sbt 1.10.0 boot + SpinalHDL dependency
-# graph); legacy = --target run, variants = --target prewarm
-# (see .github/workflows/docker.yml)
+# graph + the zinc compiler bridge for $SCALA_VERSION, which CI jobs would
+# otherwise fetch cold at first compile); legacy = --target run, variants =
+# --target prewarm (see .github/workflows/docker.yml)
 FROM run AS prewarm
 
 ARG SPINALHDL_REF=v1.15.0
@@ -168,7 +169,7 @@ RUN git clone https://github.com/SpinalHDL/SpinalHDL.git /sbt/spinalhdl && \
     git submodule update --init --recursive
 
 RUN cd /sbt/spinalhdl && \
-    sbt ++$SCALA_VERSION update Test/update && \
+    sbt ++$SCALA_VERSION update Test/update all scalaCompilerBridgeBinaryJar && \
     { echo "ref=$SPINALHDL_REF"; git rev-parse HEAD; echo "scala=$SCALA_VERSION"; date -u; } > /sbt/warm-info.txt && \
     cp project/build.properties /sbt/dev-meta-build.properties && \
     rm -rf /sbt/spinalhdl
